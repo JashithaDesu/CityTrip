@@ -1,0 +1,20 @@
+{
+  "version": 0.6,
+  "elements": [
+    {"type": "node", "id": 1, "lat": 56.1611, "lon": 15.5860,
+     "tags": {"tourism": "museum", "name": "Sample Naval Museum", "opening_hours": "Mo-Su 10:00-17:00",
+              "wikidata": "Q1", "wikipedia": "sv:Sample", "name:en": "Naval Museum", "name:de": "Marinemuseum", "wheelchair": "yes"}},
+    {"type": "way", "id": 2, "center": {"lat": 56.1650, "lon": 15.5900},
+     "tags": {"leisure": "park", "name": "Sample Park"}},
+    {"type": "node", "id": 3, "lat": 56.1600, "lon": 15.5800,
+     "tags": {"amenity": "cafe", "name": "Sample Cafe", "cuisine": "coffee_shop"}},
+    {"type": "node", "id": 4, "lat": 56.1600, "lon": 15.5800,
+     "tags": {"tourism": "museum"}},
+    {"type": "node", "id": 5, "lat": 56.1600, "lon": 15.5800,
+     "tags": {"shop": "bakery", "name": "Sample Bakery"}},
+    {"type": "relation", "id": 6,
+     "tags": {"historic": "fort", "name": "Sample Fort"}},
+    {"type": "node", "id": 7, "lat": 56.1700, "lon": 15.6000,
+     "tags": {"historic": "memorial", "tourism": "artwork", "name": "Sample Statue"}}
+  ]
+}

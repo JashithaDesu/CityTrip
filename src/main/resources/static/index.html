@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CityTrip – plan a walking day</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#e3e6ec; --accent:#1f6feb; --bg:#f7f8fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg);
+         display:grid; grid-template-columns: 360px 1fr; height:100vh; }
+  aside { padding:18px; overflow:auto; border-right:1px solid var(--line); background:#fff; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:13px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; font-size:13px; }
+  select, input[type=number], input[type=datetime-local] { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips label { font-weight:400; margin:0; padding:4px 10px; border:1px solid var(--line); border-radius:999px; cursor:pointer; }
+  .chips input { margin-right:4px; }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  button { margin-top:14px; padding:9px 12px; border:0; border-radius:6px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; width:100%; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  #status { color:var(--muted); font-size:13px; margin-top:10px; min-height:1.2em; }
+  ol { padding-left:20px; } li { margin:10px 0; }
+  .meta { color:var(--muted); font-size:12px; }
+  #map { height:100vh; }
+  .num { background:var(--accent); color:#fff; border-radius:50%; width:24px; height:24px; line-height:24px; text-align:center; font-weight:700; font-size:12px; border:2px solid #fff; }
+  @media (max-width: 800px) { body { grid-template-columns:1fr; grid-template-rows:auto 60vh; } #map { height:60vh; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>CityTrip</h1>
+  <p class="sub">Pick a city and your interests, click the map to set where you start, and get a walking plan.</p>
+
+  <label for="city">City</label>
+  <select id="city"></select>
+  <button class="secondary" id="importBtn" type="button">Download places for this city</button>
+
+  <label>Interests</label>
+  <div class="chips" id="interests"></div>
+
+  <div class="row">
+    <div><label for="hours">Hours</label><input id="hours" type="number" min="1" max="14" step="0.5" value="4"></div>
+    <div><label for="radius">Radius (km)</label><input id="radius" type="number" min="0.5" max="20" step="0.5" value="3"></div>
+  </div>
+  <label for="start">Start</label>
+  <input id="start" type="datetime-local">
+  <label class="chips"><span><input id="rainy" type="checkbox"> Rainy day (prefer indoor)</span></label>
+
+  <button id="planBtn" type="button">Plan my day</button>
+  <div id="status"></div>
+  <ol id="stops"></ol>
+</aside>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const INTERESTS = ["history","art","nature","views","food","family","sightseeing"];
+const $ = id => document.getElementById(id);
+const map = L.map("map");
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
+let startMarker = null, layer = L.layerGroup().addTo(map), cities = {};
+
+INTERESTS.forEach(i => {
+  const l = document.createElement("label");
+  l.innerHTML = `<input type="checkbox" value="${i}">${i}`;
+  $("interests").appendChild(l);
+});
+const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
+$("start").value = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+function setStart(latlng) {
+  if (startMarker) startMarker.setLatLng(latlng);
+  else startMarker = L.marker(latlng, { title: "Start" }).addTo(map).bindTooltip("Start");
+}
+map.on("click", e => setStart(e.latlng));
+
+async function loadCities() {
+  cities = await (await fetch("/api/cities")).json();
+  $("city").innerHTML = Object.entries(cities)
+    .map(([n, c]) => `<option value="${n}">${n} (${c.places} places)</option>`).join("");
+  showCity();
+}
+function showCity() {
+  const c = cities[$("city").value]; if (!c) return;
+  map.setView(c.center, 14); setStart(L.latLng(c.center[0], c.center[1]));
+}
+$("city").addEventListener("change", showCity);
+
+$("importBtn").addEventListener("click", async () => {
+  const city = $("city").value;
+  $("status").textContent = `Downloading ${city} from OpenStreetMap, this can take a minute...`;
+  const r = await fetch(`/api/import/${city}`, { method: "POST" });
+  const body = await r.json();
+  $("status").textContent = r.ok ? `Stored ${body.stored} places for ${city}.` : `Import failed: ${body.error}`;
+  await loadCities(); $("city").value = city;
+});
+
+$("planBtn").addEventListener("click", async () => {
+  if (!startMarker) { $("status").textContent = "Click the map to choose a start point."; return; }
+  const ll = startMarker.getLatLng();
+  const interests = [...document.querySelectorAll("#interests input:checked")].map(i => i.value).join(",");
+  const q = new URLSearchParams({ lat: ll.lat, lon: ll.lng, interests, hours: $("hours").value,
+    radiusKm: $("radius").value, rainy: $("rainy").checked, start: $("start").value + ":00" });
+  $("status").textContent = "Planning...";
+  const r = await fetch(`/api/itinerary?${q}`);
+  const body = await r.json();
+  if (!r.ok) { $("status").textContent = body.error || "Request failed"; return; }
+  draw(body, ll);
+});
+
+function hhmm(t) { return t.slice(11, 16); }
+function draw(it, origin) {
+  layer.clearLayers(); $("stops").innerHTML = "";
+  if (!it.stops.length) {
+    $("status").textContent = "No places fit. Try more hours, a bigger radius, other interests, or download the city first.";
+    return;
+  }
+  $("status").textContent = `${it.stops.length} stops, ${it.totalWalkMinutes} min walking (about ${(it.totalWalkMetres / 1000).toFixed(1)} km), back free at ${hhmm(it.end)}.`;
+  const path = [[origin.lat, origin.lng]];
+  it.stops.forEach(s => {
+    const p = s.place; path.push([p.lat, p.lon]);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="num">${s.order}</div>`, iconSize: [24, 24] }) })
+      .bindPopup(`<b>${p.name}</b><br>${p.category}<br>${p.reasons.join(", ")}`).addTo(layer);
+    const li = document.createElement("li");
+    li.innerHTML = `<b>${p.name}</b> <span class="meta">(${p.category})</span><br>
+      <span class="meta">${hhmm(s.arrive)}–${hhmm(s.leave)} · walk ${s.walkMinutes} min · ${p.reasons.join(", ")}</span>`;
+    $("stops").appendChild(li);
+  });
+  L.polyline(path, { color: "#1f6feb", weight: 4, opacity: 0.7, dashArray: "6 6" }).addTo(layer);
+  map.fitBounds(L.latLngBounds(path).pad(0.15));
+}
+loadCities();
+</script>
+</body>
+</html>

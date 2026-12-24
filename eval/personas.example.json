@@ -1,0 +1,37 @@
+[
+  {
+    "name": "history lover, 3 h, dry",
+    "lat": 56.1612, "lon": 15.5869,
+    "interests": "history", "hours": 3, "radiusKm": 3, "rainy": false,
+    "start": "2027-06-16T10:00:00",
+    "relevant": ["REPLACE-with-place-ids-you-judge-relevant, e.g. node/123456"]
+  },
+  {
+    "name": "nature and views, 4 h, dry",
+    "lat": 56.1612, "lon": 15.5869,
+    "interests": "nature,views", "hours": 4, "radiusKm": 4, "rainy": false,
+    "start": "2027-06-16T10:00:00",
+    "relevant": []
+  },
+  {
+    "name": "art and food, 3 h, rainy",
+    "lat": 56.1612, "lon": 15.5869,
+    "interests": "art,food", "hours": 3, "radiusKm": 3, "rainy": true,
+    "start": "2027-06-16T11:00:00",
+    "relevant": []
+  },
+  {
+    "name": "family day, 5 h",
+    "lat": 56.1612, "lon": 15.5869,
+    "interests": "family,nature", "hours": 5, "radiusKm": 5, "rainy": false,
+    "start": "2027-06-19T10:00:00",
+    "relevant": []
+  },
+  {
+    "name": "anything, 2 h, evening",
+    "lat": 56.1612, "lon": 15.5869,
+    "interests": "", "hours": 2, "radiusKm": 2, "rainy": false,
+    "start": "2027-06-16T17:00:00",
+    "relevant": []
+  }
+]
