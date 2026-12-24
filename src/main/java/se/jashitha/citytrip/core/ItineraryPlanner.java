@@ -1,0 +1,102 @@
+package se.jashitha.citytrip.core;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * Builds a walking route that fits a time budget.
+ *
+ * <p>Greedy: from the current position, pick the reachable place with the best
+ * score per unit of walking (a place 15 minutes away counts half as much as one next door),
+ * check it is open on arrival and fits in the remaining time, then move there. At most one
+ * food stop is added so the day is not all cafes. This is a heuristic, not an optimal
+ * solution to the underlying orienteering problem; it is fast and easy to explain.
+ */
+public final class ItineraryPlanner {
+
+    /** One stop on the route. */
+    public record Stop(ScoredPlace place, int walkMinutes, LocalDateTime arrive, LocalDateTime leave) {
+    }
+
+    /** The whole route. */
+    public record Itinerary(List<Stop> stops, int totalWalkMinutes, double totalWalkMetres,
+                            LocalDateTime end) {
+    }
+
+    private final Recommender recommender;
+    private final double speedKmh;
+    private final double detourFactor;
+
+    public ItineraryPlanner(Recommender recommender) {
+        this(recommender, 4.5, 1.3);
+    }
+
+    public ItineraryPlanner(Recommender recommender, double speedKmh, double detourFactor) {
+        this.recommender = recommender;
+        this.speedKmh = speedKmh;
+        this.detourFactor = detourFactor;
+    }
+
+    public Itinerary plan(Collection<Place> places, TripRequest req) {
+        List<Place> remaining = new ArrayList<>(places);
+        List<Stop> stops = new ArrayList<>();
+        GeoPoint here = req.origin();
+        LocalDateTime now = req.start();
+        LocalDateTime end = req.start().plusMinutes(req.budgetMinutes());
+        boolean hadFood = false;
+        int walkTotal = 0;
+        double metresTotal = 0;
+
+        while (true) {
+            Stop best = null;
+            double bestValue = Double.NEGATIVE_INFINITY;
+            for (Place p : remaining) {
+                if (hadFood && p.category().interests().contains(Interest.FOOD)) {
+                    continue;
+                }
+                int walk = here.walkingMinutes(p.location(), speedKmh, detourFactor);
+                LocalDateTime arrive = now.plusMinutes(walk);
+                LocalDateTime leave = arrive.plusMinutes(p.category().visitMinutes());
+                if (leave.isAfter(end)) {
+                    continue;
+                }
+                ScoredPlace scored = recommender.score(p, req, arrive);
+                if (scored == null) {
+                    continue; // out of radius, wrong interest or closed on arrival
+                }
+                double value = scored.score() / (1.0 + walk / 15.0);
+                if (value > bestValue
+                        || (value == bestValue && best != null
+                            && p.id().compareTo(best.place().place().id()) < 0)) {
+                    bestValue = value;
+                    best = new Stop(scored, walk, arrive, leave);
+                }
+            }
+            if (best == null || bestValue <= 0) {
+                break;
+            }
+            stops.add(best);
+            Place chosen = best.place().place();
+            remaining.remove(chosen);
+            metresTotal += here.distanceMetres(chosen.location()) * detourFactor;
+            walkTotal += best.walkMinutes();
+            here = chosen.location();
+            now = best.leave();
+            hadFood |= chosen.category().interests().contains(Interest.FOOD);
+        }
+        return new Itinerary(List.copyOf(stops), walkTotal, metresTotal, now);
+    }
+
+    /** Walking metres for visiting the given places in the given order from an origin. */
+    public double routeMetres(GeoPoint origin, List<Place> order) {
+        double total = 0;
+        GeoPoint here = origin;
+        for (Place p : order) {
+            total += here.distanceMetres(p.location()) * detourFactor;
+            here = p.location();
+        }
+        return total;
+    }
+}
