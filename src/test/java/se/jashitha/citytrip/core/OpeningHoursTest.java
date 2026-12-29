@@ -63,6 +63,20 @@ class OpeningHoursTest {
         assertEquals(Status.OPEN, at("08:00-20:00", DayOfWeek.THURSDAY, "09:00", 30));
     }
 
+    @Test
+    void closingTimeOfTheCurrentInterval() {
+        String h = "Mo-Fr 09:00-12:00,13:00-17:00";
+        assertEquals(java.util.Optional.of("12:00"),
+                OpeningHours.closesAt(h, DayOfWeek.MONDAY, LocalTime.parse("10:30")));
+        assertEquals(java.util.Optional.of("17:00"),
+                OpeningHours.closesAt(h, DayOfWeek.MONDAY, LocalTime.parse("13:00")));
+        assertTrue(OpeningHours.closesAt(h, DayOfWeek.MONDAY, LocalTime.parse("12:30")).isEmpty(), "lunch gap");
+        assertTrue(OpeningHours.closesAt(h, DayOfWeek.SUNDAY, LocalTime.parse("10:00")).isEmpty());
+        assertEquals(java.util.Optional.of("24:00"),
+                OpeningHours.closesAt("24/7", DayOfWeek.SUNDAY, LocalTime.parse("23:00")));
+        assertTrue(OpeningHours.closesAt("sunrise-sunset", DayOfWeek.MONDAY, LocalTime.NOON).isEmpty());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "Mo-Fr 22:00-02:00", "PH off", "Jan-Mar Mo 10:00-12:00",
             "sunrise-sunset", "Mo-Fr 10-17", "by appointment"})

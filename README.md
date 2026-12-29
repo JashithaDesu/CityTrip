@@ -47,6 +47,11 @@ Open http://localhost:8080, choose a city, click **Download places for this city
 Stockholm, Linköping or Gothenburg; it takes up to a minute), click the map to set your start, and
 press **Plan my day**.
 
+On the map, places are coloured by type (history yellow, art purple, nature green, views blue, food orange,
+family pink, sightseeing red). Route stops are numbered pins joined by a dashed line, and the legend can hide a
+type. **Your day** shows a timeline of visits and walking; **All suggestions** lists every match, sortable by best
+match, nearest, or *closing soonest* so places that close early can be visited first. Clicking a row zooms to it.
+
 Or everything in Docker: `docker compose up --build`.
 
 API examples:

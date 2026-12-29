@@ -169,6 +169,25 @@ public final class OpeningHours {
         return Status.CLOSED;
     }
 
+    /**
+     * When the opening interval that contains {@code time} ends, as "HH:mm" ("24:00" for midnight).
+     * Empty if the place is closed at that time.
+     */
+    public Optional<String> closesAt(DayOfWeek day, LocalTime time) {
+        int t = time.getHour() * 60 + time.getMinute();
+        for (Range r : week.getOrDefault(day, List.of())) {
+            if (r.startMin() <= t && t < r.endMin()) {
+                return Optional.of(String.format("%02d:%02d", r.endMin() / 60, r.endMin() % 60));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Convenience: closing time for a raw string; empty when unknown, unparseable or closed. */
+    public static Optional<String> closesAt(String raw, DayOfWeek day, LocalTime time) {
+        return parse(raw).flatMap(h -> h.closesAt(day, time));
+    }
+
     /** Convenience: status for a raw string, UNKNOWN when it cannot be parsed. */
     public static Status statusOf(String raw, DayOfWeek day, LocalTime start, int minutes) {
         return parse(raw).map(h -> h.openDuring(day, start, minutes)).orElse(Status.UNKNOWN);

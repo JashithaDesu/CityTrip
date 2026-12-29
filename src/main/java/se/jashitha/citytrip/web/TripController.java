@@ -70,7 +70,8 @@ public class TripController {
                                  @RequestParam(defaultValue = "10") int limit) {
         TripRequest req = request(lat, lon, interests, radiusKm, rainy, at, 240);
         List<Place> nearby = repository.findWithin(req.origin(), radiusKm);
-        return recommender.recommend(nearby, req, Math.min(limit, 50)).stream().map(PlaceDto::of).toList();
+        return recommender.recommend(nearby, req, Math.min(limit, 50)).stream()
+                .map(s -> PlaceDto.of(s, req.start())).toList();
     }
 
     @GetMapping("/itinerary")
