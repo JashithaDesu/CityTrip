@@ -79,10 +79,13 @@ function setStart(latlng) {
 }
 map.on("click", e => setStart(e.latlng));
 
-async function loadCities() {
+async function loadCities(selected) {
   cities = await (await fetch("/api/cities")).json();
   $("city").innerHTML = Object.entries(cities)
     .map(([n, c]) => `<option value="${n}">${n} (${c.places} places)</option>`).join("");
+  // keep the chosen city; otherwise start with the first city that already has places
+  const withData = Object.keys(cities).find(n => cities[n].places > 0);
+  $("city").value = selected || withData || Object.keys(cities)[0];
   showCity();
 }
 function showCity() {
@@ -97,7 +100,7 @@ $("importBtn").addEventListener("click", async () => {
   const r = await fetch(`/api/import/${city}`, { method: "POST" });
   const body = await r.json();
   $("status").textContent = r.ok ? `Stored ${body.stored} places for ${city}.` : `Import failed: ${body.error}`;
-  await loadCities(); $("city").value = city;
+  await loadCities(city);
 });
 
 $("planBtn").addEventListener("click", async () => {
@@ -117,7 +120,10 @@ function hhmm(t) { return t.slice(11, 16); }
 function draw(it, origin) {
   layer.clearLayers(); $("stops").innerHTML = "";
   if (!it.stops.length) {
-    $("status").textContent = "No places fit. Try more hours, a bigger radius, other interests, or download the city first.";
+    const c = cities[$("city").value];
+    $("status").textContent = (c && c.places === 0)
+      ? `No places downloaded for ${$("city").value} yet. Click "Download places for this city" first.`
+      : "No places fit. Check that your start point is inside the chosen city, or try more hours, a bigger radius or other interests.";
     return;
   }
   $("status").textContent = `${it.stops.length} stops, ${it.totalWalkMinutes} min walking (about ${(it.totalWalkMetres / 1000).toFixed(1)} km), back free at ${hhmm(it.end)}.`;
