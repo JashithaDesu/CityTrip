@@ -32,7 +32,7 @@ class ItineraryPlannerTest {
         for (int i = 1; i < it.stops().size(); i++) {
             var prev = it.stops().get(i - 1);
             var cur = it.stops().get(i);
-            assertEquals(prev.leave().plusMinutes(cur.walkMinutes()), cur.arrive());
+            assertEquals(prev.leave().plusMinutes(cur.travelMinutes()), cur.arrive());
         }
     }
 
@@ -79,7 +79,7 @@ class ItineraryPlannerTest {
     void legDistancesAddUpToTheTotal() {
         var it = planner.plan(city(), request(Set.of(), 480, false));
         double sum = it.stops().stream().mapToDouble(ItineraryPlanner.Stop::legMetres).sum();
-        assertEquals(it.totalWalkMetres(), sum, 1e-6);
+        assertEquals(it.totalMetres(), sum, 1e-6);
         assertTrue(it.stops().stream().allMatch(s -> s.legMetres() > 0));
     }
 
@@ -97,8 +97,32 @@ class ItineraryPlannerTest {
         var museum = it.stops().get(2).place();
         assertTrue(museum.reasons().get(0).equals("runs past your time budget"), museum.reasons().toString());
         for (int i = 1; i < it.stops().size(); i++) {
-            assertEquals(it.stops().get(i - 1).leave().plusMinutes(it.stops().get(i).walkMinutes()),
+            assertEquals(it.stops().get(i - 1).leave().plusMinutes(it.stops().get(i).travelMinutes()),
                     it.stops().get(i).arrive());
         }
+    }
+
+    @Test
+    void everyLegCarriesTimesForAllModesAndTotalsAddUp() {
+        var it = planner.plan(city(), request(Set.of(), 480, false));
+        for (TravelMode m : TravelMode.values()) {
+            int sum = it.stops().stream().mapToInt(s -> s.minutesByMode().get(m)).sum();
+            assertEquals((int) it.totalMinutesByMode().get(m), sum, m.name());
+        }
+        assertEquals(TravelMode.WALK, it.mode());
+        it.stops().forEach(s -> assertEquals((int) s.minutesByMode().get(TravelMode.WALK), s.travelMinutes()));
+    }
+
+    @Test
+    void cyclingTheSameRouteIsQuicker() {
+        var byId = new java.util.HashMap<String, Place>();
+        city().forEach(p -> byId.put(p.id(), p));
+        List<Place> order = List.of(byId.get("museum"), byId.get("viewpoint"), byId.get("park"));
+        var walk = planner.timeRoute(order, request(Set.of(), 480, false));
+        var bike = planner.timeRoute(order, new TripRequest(Fixtures.ORIGIN, Set.of(), Fixtures.WED_10, 480, 3.0,
+                false, null, TravelMode.BIKE));
+        assertEquals(TravelMode.BIKE, bike.mode());
+        assertTrue(bike.totalTravelMinutes() < walk.totalTravelMinutes());
+        assertTrue(bike.end().isBefore(walk.end()));
     }
 }

@@ -22,6 +22,7 @@ import se.jashitha.citytrip.core.Interest;
 import se.jashitha.citytrip.core.ItineraryPlanner;
 import se.jashitha.citytrip.core.Place;
 import se.jashitha.citytrip.core.Recommender;
+import se.jashitha.citytrip.core.TravelMode;
 import se.jashitha.citytrip.core.TripRequest;
 import se.jashitha.citytrip.importer.BoundingBox;
 import se.jashitha.citytrip.importer.ImportService;
@@ -87,8 +88,9 @@ public class TripController {
                                   @RequestParam(defaultValue = "false") boolean rainy,
                                   @RequestParam(required = false)
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
-                                  @RequestParam(defaultValue = "") String company) {
-        TripRequest req = request(lat, lon, interests, radiusKm, rainy, start, minutes(hours), company);
+                                  @RequestParam(defaultValue = "") String company,
+                                  @RequestParam(defaultValue = "walk") String mode) {
+        TripRequest req = withMode(request(lat, lon, interests, radiusKm, rainy, start, minutes(hours), company), mode);
         List<Place> nearby = repository.findWithin(req.origin(), radiusKm);
         return ItineraryDto.of(planner.plan(nearby, req), req.start());
     }
@@ -106,6 +108,7 @@ public class TripController {
         TripRequest req = request(body.lat(), body.lon(), body.interests(),
                 body.radiusKm() == null ? 3 : body.radiusKm(), body.rainy(), start,
                 minutes(body.hours() == null ? 4 : body.hours()), body.company());
+        req = withMode(req, body.mode());
         List<Place> order = repository.findByIds(body.placeIds());
         return ItineraryDto.of(planner.timeRoute(order, req), req.start());
     }
@@ -119,6 +122,11 @@ public class TripController {
         return repository.searchByName(q.trim(), 8).stream()
                 .map(p -> new SearchHit(p.id(), p.name(), p.category().name().toLowerCase(), p.lat(), p.lon()))
                 .toList();
+    }
+
+    private static TripRequest withMode(TripRequest r, String mode) {
+        return new TripRequest(r.origin(), r.interests(), r.start(), r.budgetMinutes(), r.maxRadiusKm(), r.rainy(),
+                r.company(), TravelMode.parse(mode));
     }
 
     private static int minutes(double hours) {

@@ -50,6 +50,11 @@ press **Plan my day**.
 Using the page:
 - **Start from:** search a place, street or hotel (stored places first, then addresses from OpenStreetMap
   Nominatim), use your location, or click the map.
+- **Travel by:** walk, cycle, public transport or car. The plan is timed with your choice, and every leg and the
+  whole route also show the estimated time for all four modes, so you can compare. Estimates use straight-line
+  distance × a detour factor, typical city speeds (walk 4.5, cycle 15, public transport 18, car 30 km/h) and a fixed
+  overhead (bike 2 min, car parking 5 min, walking to a stop and waiting 8 min; public transport never counts as
+  slower than walking). They are not live timetables or traffic.
 - **Going with:** solo, date, friends or family. Suitable places get a bonus (e.g. viewpoints and cafes for a
   date) and unsuitable ones are left out (no bars for families, no zoo for a date).
 - **Interests:** history, art, nature, views, food, family fun, sightseeing, hiking, adventure, activities,
@@ -111,6 +116,6 @@ distance times a detour factor rather than real street routing; popularity is a 
 
 ## Next steps
 
-- Real walking times from an OSRM or OpenRouteService routing API
+- Real travel times from a routing API (OSRM/OpenRouteService for walk, bike and car; Trafiklab ResRobot for Swedish public transport)
 - Learn from likes and skips once there are users
 - Better route search (insertion heuristics or a small integer program) compared with the greedy planner

@@ -51,6 +51,12 @@
   .badge.open { background:#e6f4ea; color:#1e7b34; } .badge.soon { background:#fff4e0; color:#a15c00; } .badge.route { background:#e7f0ff; color:#1f4fb8; }
   .leg { color:var(--muted); font-size:12px; padding:3px 0 3px 40px; }
   .hint { color:var(--muted); font-size:12px; margin:8px 0; }
+  .compare { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .compare button { flex:1; min-width:70px; padding:6px 4px; background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; font-size:12px; line-height:1.3; }
+  .compare button.on { border-color:var(--accent); background:#e7f0ff; color:#1f4fb8; font-weight:700; }
+  .compare b { display:block; font-size:14px; }
+  .modes-small { color:var(--muted); font-size:11px; padding-left:40px; }
+  .modes-small b { color:var(--ink); }
   #map { height:100vh; }
   .leaflet-popup-content { font-size:13px; }
   @media (max-width: 800px) { body { grid-template-columns:1fr; grid-template-rows:auto 60vh; } #map { height:60vh; } }
@@ -74,6 +80,9 @@
     <div id="results"></div>
   </div>
   <div class="hint">…or click on the map.</div>
+
+  <label class="field">Travel by</label>
+  <div class="chips" id="modes"></div>
 
   <label class="field">Going with</label>
   <div class="chips" id="company"></div>
@@ -129,6 +138,10 @@ const INTERESTS = {
   nightlife:   { label: "Nightlife",   color: "#343a40" }
 };
 const COMPANY = { "": "Anyone", solo: "Solo", date: "Date", friends: "Friends", family: "Family" };
+const MODES = { walk: { icon: "🚶", label: "Walk", how: "walking" }, bike: { icon: "🚲", label: "Cycle", how: "cycling" },
+                transit: { icon: "🚌", label: "Public transport", how: "by public transport" },
+                car: { icon: "🚗", label: "Car", how: "by car" } };
+const selectedMode = () => document.querySelector("input[name=mode]:checked").value;
 const GREY = "#868e96";
 
 const $ = id => document.getElementById(id);
@@ -162,6 +175,11 @@ Object.entries(COMPANY).forEach(([v, label], i) => {
   const l = document.createElement("label"); l.className = "chip";
   l.innerHTML = `<input type="radio" name="company" value="${v}" ${i === 0 ? "checked" : ""}>${label}`;
   $("company").appendChild(l);
+});
+Object.entries(MODES).forEach(([v, m], i) => {
+  const l = document.createElement("label"); l.className = "chip";
+  l.innerHTML = `<input type="radio" name="mode" value="${v}" ${i === 0 ? "checked" : ""}>${m.icon} ${m.label}`;
+  $("modes").appendChild(l);
 });
 Object.entries(INTERESTS).forEach(([v, x]) => {
   const l = document.createElement("label"); l.className = "chip";
@@ -251,7 +269,7 @@ function params() {
   const ll = startMarker.getLatLng();
   return { lat: ll.lat, lon: ll.lng, interests: selectedInterests().join(","), radiusKm: +$("radius").value,
            rainy: $("rainy").checked, company: document.querySelector("input[name=company]:checked").value,
-           hours: +$("hours").value, start: $("start").value + ":00" };
+           hours: +$("hours").value, start: $("start").value + ":00", mode: selectedMode() };
 }
 
 $("planBtn").addEventListener("click", async () => {
@@ -284,6 +302,11 @@ function removeStop(i) { const ids = routeIds(); ids.splice(i, 1); retime(ids); 
 function addStop(id) { retime([...routeIds(), id]); }
 
 $("sort").addEventListener("change", () => renderSuggestions());
+function switchMode(m) {
+  document.querySelector(`input[name=mode][value=${m}]`).checked = true;
+  if (plan && plan.stops.length) retime(routeIds());
+}
+document.querySelectorAll("input[name=mode]").forEach(i => i.addEventListener("change", () => switchMode(i.value)));
 document.querySelectorAll("#interests input").forEach(i => i.addEventListener("change", () => { if (plan) renderAll(false); }));
 
 // ---------- rendering ----------
@@ -298,7 +321,8 @@ function popupHtml(p, stop) {
   const w = warningsOf(p);
   return `<b>${esc(p.name)}</b><br><span class="dot" style="background:${colorOf(p)}"></span> ${esc(p.category.replace("_", " "))}
     ${stop ? `<br><b>Stop ${stop.order}</b>: ${hhmm(stop.arrive)}–${hhmm(stop.leave)}
-             <br>${dist(stop.legMetres)} from ${stop.order === 1 ? "your start" : "stop " + (stop.order - 1)} · ${stop.walkMinutes} min walk` : ""}
+             <br>${dist(stop.legMetres)} from ${stop.order === 1 ? "your start" : "stop " + (stop.order - 1)}
+             <br>${modeLine(stop.legMinutes)}` : ""}
     <br>${dist(p.distanceMetres)} from start ${openBadge(p)}
     ${w.length ? `<br><span class="warn">⚠ ${esc(w.join(", "))}</span>` : ""}
     ${p.openingHours ? `<br><span class="meta">Hours: ${esc(p.openingHours)}</span>` : ""}
@@ -337,7 +361,8 @@ function renderAll(fit) {
       : "No route fits. Check the start point is in the chosen city, or try more hours, a bigger radius or other interests.";
   } else {
     const flagged = s.filter(x => warningsOf(x.place).length).length;
-    $("status").innerHTML = `${s.length} stops · ${dist(plan.totalWalkMetres)} walking (${plan.totalWalkMinutes} min) · done at ${hhmm(plan.end)}`
+    const m = MODES[plan.mode];
+    $("status").innerHTML = `${s.length} stops · ${m.icon} ${dist(plan.totalMetres)} ${m.how} (${plan.totalTravelMinutes} min) · done at ${hhmm(plan.end)}`
       + (flagged ? ` · <span class="warn">${flagged} ${flagged > 1 ? "stops need" : "stop needs"} attention</span>` : "");
   }
   renderDay(); renderSuggestions();
@@ -349,6 +374,23 @@ function focusPlace(id) {
   setTimeout(() => m.openPopup(), 650);
 }
 
+// One line comparing a leg (or route) for every mode; the chosen mode in bold.
+function modeLine(byMode) {
+  return Object.entries(MODES).map(([k, m]) => {
+    const txt = `${m.icon} ${byMode[k]} min`;
+    return k === plan.mode ? `<b>${txt}</b>` : txt;
+  }).join(" · ");
+}
+
+function renderCompare() {
+  const t = plan.totalMinutesByMode;
+  return `<div class="compare">${Object.entries(MODES).map(([k, m]) =>
+    `<button type="button" class="${k === plan.mode ? "on" : ""}" data-mode="${k}" title="Re-time this route by ${m.label.toLowerCase()}">
+       ${m.icon} ${m.label}<b>${t[k]} min</b></button>`).join("")}</div>
+    <div class="hint">Travel time for this route, by each mode. Estimates from distance and typical city speeds
+      (incl. parking, bike unlock, or walking to a stop and waiting); not live timetables or traffic.</div>`;
+}
+
 function renderDay() {
   const stops = plan.stops;
   if (!stops.length) { $("timeline").innerHTML = ""; $("stops").innerHTML = ""; return; }
@@ -356,14 +398,15 @@ function renderDay() {
   let bar = "";
   stops.forEach(s => {
     const visit = toMin(hhmm(s.leave)) - toMin(hhmm(s.arrive));
-    if (s.walkMinutes) bar += `<div class="walk" style="width:${100 * s.walkMinutes / total}%" title="walk ${s.walkMinutes} min"></div>`;
+    if (s.travelMinutes) bar += `<div class="walk" style="width:${100 * s.travelMinutes / total}%" title="${MODES[plan.mode].label} ${s.travelMinutes} min"></div>`;
     bar += `<div style="width:${100 * visit / total}%;background:${colorOf(s.place)}" title="${esc(s.place.name)} ${hhmm(s.arrive)}–${hhmm(s.leave)}"></div>`;
   });
-  $("timeline").innerHTML = `<div class="timeline">${bar}</div>
-    <div class="tlegend"><span>${hhmm(plan.start)}</span><span>striped = walking</span><span>${hhmm(plan.end)}</span></div>`;
+  $("timeline").innerHTML = renderCompare() + `<div class="timeline">${bar}</div>
+    <div class="tlegend"><span>${hhmm(plan.start)}</span><span>striped = travel</span><span>${hhmm(plan.end)}</span></div>`;
   $("stops").innerHTML = stops.map((s, i) => {
     const p = s.place, w = warningsOf(p);
-    return `<div class="leg">↓ ${dist(s.legMetres)} · ${s.walkMinutes} min walk ${i === 0 ? "from your start" : ""}</div>
+    return `<div class="leg">↓ ${dist(s.legMetres)} · ${MODES[plan.mode].icon} ${s.travelMinutes} min ${i === 0 ? "from your start" : ""}</div>
+      <div class="modes-small">${modeLine(s.legMinutes)}</div>
       <div class="item">
         <div class="num" style="background:${colorOf(p)}">${s.order}</div>
         <div class="body" data-id="${esc(p.id)}"><b>${esc(p.name)}</b> ${openBadge(p)}<br>
@@ -376,6 +419,7 @@ function renderDay() {
         </div>
       </div>`;
   }).join("") + `<p class="hint">Add more stops from <b>More places</b>. Times and distances update when you change the route.</p>`;
+  $("timeline").querySelectorAll("button[data-mode]").forEach(b => b.addEventListener("click", () => switchMode(b.dataset.mode)));
   $("stops").querySelectorAll(".body").forEach(el => el.addEventListener("click", () => focusPlace(el.dataset.id)));
   $("stops").querySelectorAll("button[data-act]").forEach(b => b.addEventListener("click", () => {
     const i = +b.dataset.i;

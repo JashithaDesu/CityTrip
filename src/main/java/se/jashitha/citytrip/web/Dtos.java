@@ -2,9 +2,11 @@ package se.jashitha.citytrip.web;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import se.jashitha.citytrip.core.ItineraryPlanner;
 import se.jashitha.citytrip.core.OpeningHours;
 import se.jashitha.citytrip.core.ScoredPlace;
+import se.jashitha.citytrip.core.TravelMode;
 
 /** JSON shapes returned by the API. */
 public final class Dtos {
@@ -27,21 +29,33 @@ public final class Dtos {
         }
     }
 
-    /** {@code legMetres}: walking distance from the previous stop, or from the start for the first stop. */
-    public record StopDto(int order, PlaceDto place, int walkMinutes, int legMetres,
-                          LocalDateTime arrive, LocalDateTime leave) {
+    /**
+     * {@code travelMinutes}/{@code legMetres}: the leg from the previous stop (or the start) with the
+     * chosen mode; {@code legMinutes}: the same leg's estimated time for every mode.
+     */
+    public record StopDto(int order, PlaceDto place, int travelMinutes, int legMetres,
+                          Map<String, Integer> legMinutes, LocalDateTime arrive, LocalDateTime leave) {
     }
 
-    public record ItineraryDto(List<StopDto> stops, int totalWalkMinutes, int totalWalkMetres,
-                               LocalDateTime start, LocalDateTime end) {
+    public record ItineraryDto(String mode, List<StopDto> stops, int totalTravelMinutes, int totalMetres,
+                               Map<String, Integer> totalMinutesByMode, LocalDateTime start, LocalDateTime end) {
         static ItineraryDto of(ItineraryPlanner.Itinerary it, LocalDateTime start) {
             List<StopDto> stops = new java.util.ArrayList<>();
             for (int i = 0; i < it.stops().size(); i++) {
                 var s = it.stops().get(i);
-                stops.add(new StopDto(i + 1, PlaceDto.of(s.place(), s.arrive()), s.walkMinutes(),
-                        (int) Math.round(s.legMetres()), s.arrive(), s.leave()));
+                stops.add(new StopDto(i + 1, PlaceDto.of(s.place(), s.arrive()), s.travelMinutes(),
+                        (int) Math.round(s.legMetres()), byMode(s.minutesByMode()), s.arrive(), s.leave()));
             }
-            return new ItineraryDto(stops, it.totalWalkMinutes(), (int) Math.round(it.totalWalkMetres()), start, it.end());
+            return new ItineraryDto(it.mode().name().toLowerCase(), stops, it.totalTravelMinutes(),
+                    (int) Math.round(it.totalMetres()), byMode(it.totalMinutesByMode()), start, it.end());
+        }
+
+        private static Map<String, Integer> byMode(Map<TravelMode, Integer> m) {
+            Map<String, Integer> out = new java.util.LinkedHashMap<>();
+            for (TravelMode mode : TravelMode.values()) {
+                out.put(mode.name().toLowerCase(), m.get(mode));
+            }
+            return out;
         }
     }
 
@@ -50,7 +64,7 @@ public final class Dtos {
 
     /** Body of POST /api/route: the visitor's own list of stops, in their order. */
     public record RouteRequest(double lat, double lon, String start, String interests, Double radiusKm,
-                               boolean rainy, String company, Double hours, List<String> placeIds) {
+                               boolean rainy, String company, Double hours, String mode, List<String> placeIds) {
     }
 
     /** A place found by name search. */
