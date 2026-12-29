@@ -16,6 +16,11 @@ public enum Category {
     CAFE(40, true, EnumSet.of(Interest.FOOD)),
     RESTAURANT(60, true, EnumSet.of(Interest.FOOD)),
     ZOO(120, false, EnumSet.of(Interest.FAMILY, Interest.NATURE)),
+    NATURE_RESERVE(90, false, EnumSet.of(Interest.NATURE, Interest.HIKING)),
+    PEAK(60, false, EnumSet.of(Interest.HIKING, Interest.VIEWS, Interest.ADVENTURE)),
+    ACTIVITY(90, true, EnumSet.of(Interest.ACTIVITIES, Interest.ADVENTURE)),
+    THEME_PARK(180, false, EnumSet.of(Interest.ADVENTURE, Interest.ACTIVITIES, Interest.FAMILY)),
+    BAR(60, true, EnumSet.of(Interest.NIGHTLIFE)),
     OTHER(30, false, EnumSet.noneOf(Interest.class));
 
     private final int visitMinutes;

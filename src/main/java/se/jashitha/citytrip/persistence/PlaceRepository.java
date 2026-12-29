@@ -4,8 +4,12 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,6 +62,27 @@ public class PlaceRepository {
                 FROM places
                 WHERE ST_DWithin(geog, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
                 """, this::map, origin.lon(), origin.lat(), radiusKm * 1000);
+    }
+
+    /** Places with the given ids, in the same order as the ids; unknown ids are skipped. */
+    public List<Place> findByIds(List<String> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Map<String, Place> byId = new HashMap<>();
+        jdbc.query("SELECT id, name, category, tags, opening_hours, popularity, lat, lon FROM places WHERE id IN ("
+                + marks + ")", this::map, ids.toArray()).forEach(p -> byId.put(p.id(), p));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    }
+
+    /** Case-insensitive name search, most popular first. */
+    public List<Place> searchByName(String query, int limit) {
+        String escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return jdbc.query("""
+                SELECT id, name, category, tags, opening_hours, popularity, lat, lon
+                FROM places WHERE name ILIKE ? ORDER BY popularity DESC, name LIMIT ?
+                """, this::map, "%" + escaped + "%", limit);
     }
 
     public int count(String city) {

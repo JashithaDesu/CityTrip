@@ -13,7 +13,7 @@ and the core logic is covered by unit tests. The evaluation on real personas is 
 ```
 Browser (Leaflet map, plain JS)
    │  REST/JSON
-Spring Boot API  ── /api/places, /api/itinerary, /api/import/{city}, /api/cities
+Spring Boot API  ── /api/places, /api/itinerary, /api/route, /api/search, /api/import/{city}, /api/cities
    │  core (plain Java, no framework):  Recommender · ItineraryPlanner · OpeningHours
    │
 PostgreSQL + PostGIS  (places, spatial index, ST_DWithin radius queries)
@@ -47,10 +47,21 @@ Open http://localhost:8080, choose a city, click **Download places for this city
 Stockholm, Linköping or Gothenburg; it takes up to a minute), click the map to set your start, and
 press **Plan my day**.
 
-On the map, places are coloured by type (history yellow, art purple, nature green, views blue, food orange,
-family pink, sightseeing red). Route stops are numbered pins joined by a dashed line, and the legend can hide a
-type. **Your day** shows a timeline of visits and walking; **All suggestions** lists every match, sortable by best
-match, nearest, or *closing soonest* so places that close early can be visited first. Clicking a row zooms to it.
+Using the page:
+- **Start from:** search a place, street or hotel (stored places first, then addresses from OpenStreetMap
+  Nominatim), use your location, or click the map.
+- **Going with:** solo, date, friends or family. Suitable places get a bonus (e.g. viewpoints and cafes for a
+  date) and unsuitable ones are left out (no bars for families, no zoo for a date).
+- **Interests:** history, art, nature, views, food, family fun, sightseeing, hiking, adventure, activities,
+  nightlife. Each has a colour, and places on the map use the colour of the interest they match.
+- **Your day:** a timeline of visits and walking, and each stop with the distance and walking time from the
+  previous one. Stops can be moved up or down or removed; times and distances are recalculated on the server.
+  Stops that are closed on arrival or run past your hours stay in and are flagged.
+- **More places:** every match, sortable by best match, nearest, or *closing soonest*, with **+ Add** to put a
+  place on your route.
+
+Hiking, adventure, activities and nightlife need places the first version did not import (nature reserves,
+peaks, escape rooms, bowling, water parks, bars). Click **Download** again for a city to get them.
 
 Or everything in Docker: `docker compose up --build`.
 

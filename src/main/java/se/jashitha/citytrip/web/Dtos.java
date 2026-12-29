@@ -27,7 +27,9 @@ public final class Dtos {
         }
     }
 
-    public record StopDto(int order, PlaceDto place, int walkMinutes, LocalDateTime arrive, LocalDateTime leave) {
+    /** {@code legMetres}: walking distance from the previous stop, or from the start for the first stop. */
+    public record StopDto(int order, PlaceDto place, int walkMinutes, int legMetres,
+                          LocalDateTime arrive, LocalDateTime leave) {
     }
 
     public record ItineraryDto(List<StopDto> stops, int totalWalkMinutes, int totalWalkMetres,
@@ -36,12 +38,22 @@ public final class Dtos {
             List<StopDto> stops = new java.util.ArrayList<>();
             for (int i = 0; i < it.stops().size(); i++) {
                 var s = it.stops().get(i);
-                stops.add(new StopDto(i + 1, PlaceDto.of(s.place(), s.arrive()), s.walkMinutes(), s.arrive(), s.leave()));
+                stops.add(new StopDto(i + 1, PlaceDto.of(s.place(), s.arrive()), s.walkMinutes(),
+                        (int) Math.round(s.legMetres()), s.arrive(), s.leave()));
             }
             return new ItineraryDto(stops, it.totalWalkMinutes(), (int) Math.round(it.totalWalkMetres()), start, it.end());
         }
     }
 
     public record ErrorDto(String error) {
+    }
+
+    /** Body of POST /api/route: the visitor's own list of stops, in their order. */
+    public record RouteRequest(double lat, double lon, String start, String interests, Double radiusKm,
+                               boolean rainy, String company, Double hours, List<String> placeIds) {
+    }
+
+    /** A place found by name search. */
+    public record SearchHit(String id, String name, String category, double lat, double lon) {
     }
 }

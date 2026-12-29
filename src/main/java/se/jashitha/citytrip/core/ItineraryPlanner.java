@@ -16,8 +16,8 @@ import java.util.List;
  */
 public final class ItineraryPlanner {
 
-    /** One stop on the route. */
-    public record Stop(ScoredPlace place, int walkMinutes, LocalDateTime arrive, LocalDateTime leave) {
+    /** One stop on the route; {@code legMetres} is the walking distance from the previous stop (or the start). */
+    public record Stop(ScoredPlace place, int walkMinutes, double legMetres, LocalDateTime arrive, LocalDateTime leave) {
     }
 
     /** The whole route. */
@@ -71,7 +71,7 @@ public final class ItineraryPlanner {
                         || (value == bestValue && best != null
                             && p.id().compareTo(best.place().place().id()) < 0)) {
                     bestValue = value;
-                    best = new Stop(scored, walk, arrive, leave);
+                    best = new Stop(scored, walk, here.distanceMetres(p.location()) * detourFactor, arrive, leave);
                 }
             }
             if (best == null || bestValue <= 0) {
@@ -80,11 +80,43 @@ public final class ItineraryPlanner {
             stops.add(best);
             Place chosen = best.place().place();
             remaining.remove(chosen);
-            metresTotal += here.distanceMetres(chosen.location()) * detourFactor;
+            metresTotal += best.legMetres();
             walkTotal += best.walkMinutes();
             here = chosen.location();
             now = best.leave();
             hadFood |= chosen.category().interests().contains(Interest.FOOD);
+        }
+        return new Itinerary(List.copyOf(stops), walkTotal, metresTotal, now);
+    }
+
+    /**
+     * Times a route the visitor arranged themselves, in their order. Nothing is dropped:
+     * a stop that is closed on arrival or runs past the budget is kept and flagged in its reasons.
+     */
+    public Itinerary timeRoute(List<Place> order, TripRequest req) {
+        List<Stop> stops = new ArrayList<>();
+        GeoPoint here = req.origin();
+        LocalDateTime now = req.start();
+        LocalDateTime end = req.start().plusMinutes(req.budgetMinutes());
+        int walkTotal = 0;
+        double metresTotal = 0;
+        for (Place p : order) {
+            int walk = here.walkingMinutes(p.location(), speedKmh, detourFactor);
+            double leg = here.distanceMetres(p.location()) * detourFactor;
+            LocalDateTime arrive = now.plusMinutes(walk);
+            LocalDateTime leave = arrive.plusMinutes(p.category().visitMinutes());
+            ScoredPlace described = recommender.describe(p, req, arrive);
+            if (leave.isAfter(end)) {
+                List<String> reasons = new ArrayList<>(described.reasons());
+                reasons.add(0, "runs past your time budget");
+                described = new ScoredPlace(described.place(), described.score(), described.distanceMetres(),
+                        described.openStatus(), List.copyOf(reasons));
+            }
+            stops.add(new Stop(described, walk, leg, arrive, leave));
+            walkTotal += walk;
+            metresTotal += leg;
+            here = p.location();
+            now = leave;
         }
         return new Itinerary(List.copyOf(stops), walkTotal, metresTotal, now);
     }

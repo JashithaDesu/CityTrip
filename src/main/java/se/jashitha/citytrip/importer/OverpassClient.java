@@ -29,11 +29,11 @@ public class OverpassClient {
         return """
                 [out:json][timeout:90];
                 (
-                  nwr["tourism"~"^(museum|gallery|viewpoint|artwork|zoo|aquarium|attraction)$"]["name"](%1$s);
+                  nwr["tourism"~"^(museum|gallery|viewpoint|artwork|zoo|aquarium|attraction|theme_park)$"]["name"](%1$s);
                   nwr["historic"]["name"](%1$s);
-                  nwr["leisure"~"^(park|garden|nature_reserve)$"]["name"](%1$s);
-                  nwr["amenity"~"^(cafe|restaurant)$"]["name"](%1$s);
-                  nwr["natural"="beach"]["name"](%1$s);
+                  nwr["leisure"~"^(park|garden|nature_reserve|water_park|bowling_alley|escape_game|miniature_golf|sports_centre|amusement_arcade|trampoline_park|ice_rink)$"]["name"](%1$s);
+                  nwr["amenity"~"^(cafe|restaurant|bar|pub)$"]["name"](%1$s);
+                  nwr["natural"~"^(beach|peak)$"]["name"](%1$s);
                 );
                 out center tags;
                 """.formatted(bbox);

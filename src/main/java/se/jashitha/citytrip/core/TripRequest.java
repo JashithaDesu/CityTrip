@@ -14,9 +14,15 @@ import java.util.Set;
  * @param budgetMinutes how long they have
  * @param maxRadiusKm   how far from the origin places may be
  * @param rainy         prefer indoor places
+ * @param company       who they go with, or null for no preference
  */
 public record TripRequest(GeoPoint origin, Set<Interest> interests, LocalDateTime start,
-                          int budgetMinutes, double maxRadiusKm, boolean rainy) {
+                          int budgetMinutes, double maxRadiusKm, boolean rainy, Company company) {
+
+    public TripRequest(GeoPoint origin, Set<Interest> interests, LocalDateTime start,
+                       int budgetMinutes, double maxRadiusKm, boolean rainy) {
+        this(origin, interests, start, budgetMinutes, maxRadiusKm, rainy, null);
+    }
 
     public TripRequest {
         Objects.requireNonNull(origin, "origin");

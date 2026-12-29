@@ -21,35 +21,54 @@ public final class OsmTagMapper {
     /** Category for a tag set, or empty if the place is not something to visit. */
     public static Optional<Category> category(Map<String, String> t) {
         String tourism = t.getOrDefault("tourism", "");
-        String historic = t.getOrDefault("historic", "");
         String leisure = t.getOrDefault("leisure", "");
         String amenity = t.getOrDefault("amenity", "");
         String natural = t.getOrDefault("natural", "");
-        return Optional.ofNullable(switch (tourism) {
+        Category c = switch (tourism) {
             case "museum" -> Category.MUSEUM;
             case "gallery" -> Category.GALLERY;
             case "viewpoint" -> Category.VIEWPOINT;
             case "artwork" -> Category.ARTWORK;
             case "zoo", "aquarium" -> Category.ZOO;
+            case "theme_park" -> Category.THEME_PARK;
             case "attraction" -> Category.ATTRACTION;
             default -> null;
-        }).or(() -> Optional.ofNullable(historic.isEmpty() ? null : Category.HISTORIC))
-          .or(() -> Optional.ofNullable(switch (leisure) {
-              case "park", "garden", "nature_reserve" -> Category.PARK;
-              default -> null;
-          }))
-          .or(() -> Optional.ofNullable(switch (amenity) {
-              case "cafe" -> Category.CAFE;
-              case "restaurant" -> Category.RESTAURANT;
-              default -> null;
-          }))
-          .or(() -> Optional.ofNullable("beach".equals(natural) ? Category.BEACH : null));
+        };
+        if (c == null && t.containsKey("historic")) {
+            c = Category.HISTORIC;
+        }
+        if (c == null) {
+            c = switch (leisure) {
+                case "park", "garden" -> Category.PARK;
+                case "nature_reserve" -> Category.NATURE_RESERVE;
+                case "water_park" -> Category.THEME_PARK;
+                case "bowling_alley", "escape_game", "miniature_golf", "sports_centre",
+                     "amusement_arcade", "trampoline_park", "ice_rink" -> Category.ACTIVITY;
+                default -> null;
+            };
+        }
+        if (c == null) {
+            c = switch (amenity) {
+                case "cafe" -> Category.CAFE;
+                case "restaurant" -> Category.RESTAURANT;
+                case "bar", "pub" -> Category.BAR;
+                default -> null;
+            };
+        }
+        if (c == null) {
+            c = switch (natural) {
+                case "beach" -> Category.BEACH;
+                case "peak" -> Category.PEAK;
+                default -> null;
+            };
+        }
+        return Optional.ofNullable(c);
     }
 
     /** Short descriptive tags kept for display and future filtering. */
     public static Set<String> descriptiveTags(Map<String, String> t) {
         Set<String> tags = new LinkedHashSet<>();
-        for (String key : new String[] {"tourism", "historic", "leisure", "amenity", "natural", "cuisine"}) {
+        for (String key : new String[] {"tourism", "historic", "leisure", "amenity", "natural", "cuisine", "sport"}) {
             String v = t.get(key);
             if (v != null && !v.isBlank() && !"yes".equals(v)) {
                 tags.add(v);

@@ -78,4 +78,39 @@ class RecommenderTest {
         assertEquals(0.4, Evaluation.precisionAtK(List.of("a", "b", "c"), Set.of("a", "c", "z"), 5), 1e-9);
         assertEquals(1.0, Evaluation.precisionAtK(List.of("a", "b"), Set.of("a", "b"), 2), 1e-9);
     }
+
+    @Test
+    void companyBoostsSuitablePlacesAndDropsUnsuitableOnes() {
+        var base = new TripRequest(Fixtures.ORIGIN, Set.of(), Fixtures.WED_10, 240, 3.0, false, null);
+        var date = new TripRequest(Fixtures.ORIGIN, Set.of(), Fixtures.WED_10, 240, 3.0, false, Company.DATE);
+        Place view = Fixtures.place("view", Category.VIEWPOINT, 0.001, 0, "24/7", 0.5);
+        Place zoo = Fixtures.place("zoo", Category.ZOO, 0.001, 0, "24/7", 0.5);
+        Place bar = Fixtures.place("bar", Category.BAR, 0.001, 0, "24/7", 0.5);
+        assertEquals(0.15, recommender.score(view, date, date.start()).score()
+                - recommender.score(view, base, base.start()).score(), 1e-9);
+        assertTrue(recommender.score(view, date, date.start()).reasons().contains("good for a date"));
+        assertNull(recommender.score(zoo, date, date.start()), "zoos are left out for a date");
+        var family = new TripRequest(Fixtures.ORIGIN, Set.of(), Fixtures.WED_10, 240, 3.0, false, Company.FAMILY);
+        assertNull(recommender.score(bar, family, family.start()), "bars are left out for families");
+    }
+
+    @Test
+    void describeNeverExcludesButExplainsWhy() {
+        var req = request(EnumSet.of(Interest.FOOD), 240, false);
+        Place closedGallery = city().stream().filter(p -> p.id().equals("gallery_closed")).findFirst().orElseThrow();
+        assertNull(recommender.score(closedGallery, req, req.start()));
+        ScoredPlace d = recommender.describe(closedGallery, req, req.start());
+        assertTrue(d.reasons().contains("closed when you arrive"));
+        assertTrue(d.reasons().contains("not one of your interests"));
+        Place far = city().stream().filter(p -> p.id().equals("far_castle")).findFirst().orElseThrow();
+        assertTrue(recommender.describe(far, req, req.start()).reasons().contains("outside your radius"));
+    }
+
+    @Test
+    void newInterestsAreParsed() {
+        assertEquals(EnumSet.of(Interest.HIKING, Interest.ADVENTURE, Interest.NIGHTLIFE),
+                Interest.parseList("hiking, Adventure,NIGHTLIFE"));
+        assertEquals(Company.FRIENDS, Company.parse("friends"));
+        assertNull(Company.parse(" "));
+    }
 }

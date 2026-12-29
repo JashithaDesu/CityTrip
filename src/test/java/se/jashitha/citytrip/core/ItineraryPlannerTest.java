@@ -74,4 +74,31 @@ class ItineraryPlannerTest {
         assertTrue(planned < randomTotal / trials,
                 "planned " + planned + " vs random mean " + randomTotal / trials);
     }
+
+    @Test
+    void legDistancesAddUpToTheTotal() {
+        var it = planner.plan(city(), request(Set.of(), 480, false));
+        double sum = it.stops().stream().mapToDouble(ItineraryPlanner.Stop::legMetres).sum();
+        assertEquals(it.totalWalkMetres(), sum, 1e-6);
+        assertTrue(it.stops().stream().allMatch(s -> s.legMetres() > 0));
+    }
+
+    @Test
+    void userOrderIsKeptAndProblemsAreFlagged() {
+        var req = request(Set.of(), 60, false);
+        var byId = new java.util.HashMap<String, Place>();
+        city().forEach(p -> byId.put(p.id(), p));
+        List<Place> order = List.of(byId.get("park"), byId.get("gallery_closed"), byId.get("museum"));
+        var it = planner.timeRoute(order, req);
+        assertEquals(List.of("park", "gallery_closed", "museum"),
+                it.stops().stream().map(s -> s.place().place().id()).toList());
+        var gallery = it.stops().get(1).place();
+        assertTrue(gallery.reasons().contains("closed when you arrive"));
+        var museum = it.stops().get(2).place();
+        assertTrue(museum.reasons().get(0).equals("runs past your time budget"), museum.reasons().toString());
+        for (int i = 1; i < it.stops().size(); i++) {
+            assertEquals(it.stops().get(i - 1).leave().plusMinutes(it.stops().get(i).walkMinutes()),
+                    it.stops().get(i).arrive());
+        }
+    }
 }

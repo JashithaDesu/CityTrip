@@ -91,4 +91,34 @@ class CityTripIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").exists());
     }
+
+    @Test
+    void customRouteKeepsTheVisitorsOrderAndReportsLegDistances() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/route")
+                        .contentType("application/json")
+                        .content("""
+                                {"lat":56.1612,"lon":15.5869,"start":"2027-06-16T10:00:00","hours":4,
+                                 "placeIds":["node/2","node/1","node/unknown"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops.length()").value(2))
+                .andExpect(jsonPath("$.stops[0].place.id").value("node/2"))
+                .andExpect(jsonPath("$.stops[1].place.id").value("node/1"))
+                .andExpect(jsonPath("$.stops[1].legMetres").isNumber());
+    }
+
+    @Test
+    void searchFindsStoredPlacesByName() throws Exception {
+        mvc.perform(get("/api/search").param("q", "NODE/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("node/1"));
+    }
+
+    @Test
+    void companyLeavesOutUnsuitablePlaces() throws Exception {
+        mvc.perform(get("/api/places").param("lat", "56.1612").param("lon", "15.5869")
+                        .param("company", "date").param("at", "2027-06-16T10:00:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
 }

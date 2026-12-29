@@ -78,4 +78,15 @@ class OverpassParserTest {
         assertTrue(q.contains("(56.10000,15.50000,56.20000,15.60000)"), q);
         assertTrue(q.contains("out center tags;"));
     }
+
+    @Test
+    void mapsActivityHikingAndNightlifeTags() {
+        assertEquals(Optional.of(Category.NATURE_RESERVE), OsmTagMapper.category(Map.of("leisure", "nature_reserve")));
+        assertEquals(Optional.of(Category.PEAK), OsmTagMapper.category(Map.of("natural", "peak")));
+        assertEquals(Optional.of(Category.ACTIVITY), OsmTagMapper.category(Map.of("leisure", "escape_game")));
+        assertEquals(Optional.of(Category.THEME_PARK), OsmTagMapper.category(Map.of("leisure", "water_park")));
+        assertEquals(Optional.of(Category.BAR), OsmTagMapper.category(Map.of("amenity", "pub")));
+        assertEquals(Optional.of(Category.MUSEUM), OsmTagMapper.category(Map.of("tourism", "museum", "historic", "fort")),
+                "tourism tag wins over historic");
+    }
 }

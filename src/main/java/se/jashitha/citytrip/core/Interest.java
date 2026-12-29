@@ -6,7 +6,7 @@ import java.util.Set;
 
 /** What a visitor cares about. */
 public enum Interest {
-    HISTORY, ART, NATURE, VIEWS, FOOD, FAMILY, SIGHTSEEING;
+    HISTORY, ART, NATURE, VIEWS, FOOD, FAMILY, SIGHTSEEING, HIKING, ADVENTURE, ACTIVITIES, NIGHTLIFE;
 
     /** Parses "history,nature" (case-insensitive, blanks ignored). Unknown names fail loudly. */
     public static Set<Interest> parseList(String csv) {
